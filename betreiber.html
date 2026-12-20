@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vereinsapp Betreiber</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#F4F6F1;--card:#fff;--ink:#14201A;--mute:#5E6B63;--line:#DDE3DA;--brand:#12301F;--on:#fff;--amber:#F2B632}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1612;--card:#18221C;--ink:#EDF2EE;--mute:#9AA8A0;--line:#2A372F;--brand:#1B4A31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-top:env(safe-area-inset-top)}
+#app{max-width:900px;margin:0 auto;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;background:var(--brand);color:var(--on);padding:12px 16px}
+header small{display:block;opacity:.8}
+main{padding:16px 16px 48px}
+h1,h2,h3{margin:0 0 8px}h2{font-size:22px}h3{font-size:17px}
+small,.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}
+@media (min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:24px;line-height:1.2}
+.kpi.hi{background:var(--amber);color:#2A1E00;border:0}.kpi.hi small{color:#2A1E00}
+.row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.mrow{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+.btn{display:block;width:100%;margin-top:12px;border:0;background:var(--brand);color:var(--on);padding:12px 16px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.ghost{background:none;border:1px solid var(--line);color:inherit}
+header .ghost{color:var(--on);border-color:rgba(255,255,255,.5);border-radius:10px;padding:6px 10px;width:auto;margin:0;font:inherit;cursor:pointer}
+.tabs{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.auth{max-width:420px;margin:0 auto;padding:32px 16px}
+.csv{width:auto;display:inline-block;padding:8px 14px;margin:0 0 12px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;transition:transform .2s;max-width:90%}
+#toast.show{transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// HIER EINTRAGEN: dieselben Werte wie in index.html (nur der anon public Key!)
+const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co';
+const SUPABASE_KEY = 'DEIN-ANON-KEY';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eur = x => Number(x || 0).toFixed(2).replace('.', ',') + ' €';
+const mon = d => new Date(d).toLocaleDateString('de-DE', {month:'long', year:'numeric'});
+const sum = (a, k) => a.reduce((t, x) => t + Number(x[k] || 0), 0);
+let U = null, TAB = 'sp', SP = [], CL = [];
+
+function toast(t){const e=$('#toast');e.textContent=t;e.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',3500)}
+function group(rows, key){const m=new Map();rows.forEach(r=>{if(!m.has(r[key]))m.set(r[key],[]);m.get(r[key]).push(r)});return [...m.values()]}
+function csv(name, head, lines){
+  const t='\ufeff'+[head,...lines].map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click();
+}
+const de = x => Number(x).toFixed(2).replace('.', ',');
+
+sb.auth.onAuthStateChange((ev, s) => {
+  if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+  const nu = s?.user || null;
+  if (nu && U && nu.id === U.id && ev === 'SIGNED_IN') return;
+  U = nu; load();
+});
+
+async function load(){
+  if (SUPABASE_URL.includes('DEIN-PROJEKT')) return $('#app').innerHTML = '<div class="auth"><h2>Bitte zuerst Supabase-URL und Key eintragen</h2></div>';
+  if (!U) return $('#app').innerHTML = `<div class="auth"><h1>Betreiber</h1><label for="em">E-Mail</label><input id="em" type="email" autocomplete="email"><label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" data-a="in">Anmelden</button></div>`;
+  const {data: pa} = await sb.from('platform_admins').select('user_id').eq('user_id', U.id);
+  if (!pa || !pa.length) return $('#app').innerHTML = '<div class="auth"><h2>Kein Betreiber-Zugang</h2><p class="mute">Dieses Konto ist nicht als Betreiber freigeschaltet.</p><button class="btn ghost" data-a="out">Abmelden</button></div>';
+  const [a, b] = await Promise.all([sb.rpc('operator_sponsor_revenue'), sb.rpc('operator_club_cashback')]);
+  if (a.error || b.error) toast((a.error || b.error).message);
+  SP = a.data || []; CL = b.data || [];
+  render();
+}
+
+function render(){
+  const fees = sum(SP, 'fees'), cb = sum(CL, 'cashback');
+  const tab = (id, t) => `<button data-a="tab" data-t="${id}" class="${TAB==id?'on':''}">${t}</button>`;
+  $('#app').innerHTML = `<header><div><b>Vereinsapp Betreiber</b><small>Übersicht (nur lesen)</small></div><button class="ghost" data-a="out">Abmelden</button></header><main>
+  <div class="kpis">
+    <div class="kpi"><small>Gebühren von Sponsoren</small><b>${eur(fees)}</b></div>
+    <div class="kpi"><small>Cashback für Vereine</small><b>${eur(cb)}</b></div>
+    <div class="kpi hi"><small>Dein Anteil</small><b>${eur(fees - cb)}</b></div>
+    <div class="kpi"><small>Einlösungen</small><b>${sum(SP, 'redemptions')}</b></div>
+  </div>
+  <div class="tabs">${tab('sp','Sponsoren')}${tab('cl','Vereine')}${tab('mo','Monate')}</div>
+  ${TAB=='sp'?viewSp():TAB=='cl'?viewCl():viewMo()}
+  <p class="mute">Zahlungsstatus (offen, bezahlt) und Auszahlungen des Cashbacks folgen in der nächsten Stufe. Bis dahin gilt alles als offen.</p></main>`;
+}
+
+function viewSp(){
+  const g = group(SP, 'sponsor_id').sort((a, b) => sum(b, 'fees') - sum(a, 'fees'));
+  return `<button class="btn ghost csv" data-a="csvsp">CSV-Export</button>` + (g.map(rows => {
+    const r0 = rows[0];
+    return `<div class="card"><div class="row"><div><h3>${esc(r0.sponsor_name)}</h3><small>${esc(r0.club_name)} · ${sum(rows,'redemptions')} Einlösungen</small></div><b style="font-size:20px">${eur(sum(rows,'fees'))}</b></div>
+    ${rows.sort((a,b)=>b.month.localeCompare(a.month)).map(r=>`<div class="mrow"><span>${mon(r.month)} · ${r.redemptions}×</span><span>${eur(r.fees)}</span></div>`).join('')}</div>`;
+  }).join('') || '<p class="mute">Noch keine Einlösungen.</p>');
+}
+
+function viewCl(){
+  const g = group(CL, 'club_id').sort((a, b) => sum(b, 'cashback') - sum(a, 'cashback'));
+  return `<button class="btn ghost csv" data-a="csvcl">CSV-Export</button>` + (g.map(rows => {
+    const r0 = rows[0];
+    return `<div class="card"><div class="row"><div><h3>${esc(r0.club_name)}</h3><small>Cashback-Satz ${Math.round(r0.cashback_rate*100)} %</small></div><div style="text-align:right"><b style="font-size:20px">${eur(sum(rows,'cashback'))}</b><br><small>Stand (nichts ausgezahlt)</small></div></div>
+    <div class="mrow"><span>Entstanden insgesamt</span><span>${eur(sum(rows,'cashback'))}</span></div>
+    <div class="mrow"><span>Ausgezahlt</span><span>${eur(0)}</span></div>
+    ${rows.sort((a,b)=>b.month.localeCompare(a.month)).map(r=>`<div class="mrow"><span>${mon(r.month)} · ${r.redemptions}×</span><span>${eur(r.cashback)}</span></div>`).join('')}</div>`;
+  }).join('') || '<p class="mute">Noch keine Einlösungen.</p>');
+}
+
+function viewMo(){
+  const m = new Map();
+  CL.forEach(r => {const x = m.get(r.month) || {n:0, fees:0, cb:0}; x.n += Number(r.redemptions); x.fees += Number(r.fees); x.cb += Number(r.cashback); m.set(r.month, x)});
+  const keys = [...m.keys()].sort().reverse();
+  return keys.map(k => {const x = m.get(k);return `<div class="card"><div class="row"><h3>${mon(k)}</h3><small>${x.n} Einlösungen</small></div>
+    <div class="mrow"><span>Gebühren</span><span>${eur(x.fees)}</span></div>
+    <div class="mrow"><span>Cashback an Vereine</span><span>${eur(x.cb)}</span></div>
+    <div class="mrow"><b>Dein Anteil</b><b>${eur(x.fees - x.cb)}</b></div></div>`}).join('') || '<p class="mute">Noch keine Einlösungen.</p>';
+}
+
+const A = {
+  async in(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)toast(error.message.includes('Invalid')?'E-Mail oder Passwort falsch':error.message)},
+  async out(){await sb.auth.signOut()},
+  tab(b){TAB=b.dataset.t;render()},
+  csvsp(){csv('einnahmen-je-sponsor.csv',['Sponsor','Verein','Monat','Einlösungen','Gebühren EUR'],SP.map(r=>[r.sponsor_name,r.club_name,r.month,r.redemptions,de(r.fees)]))},
+  csvcl(){csv('cashback-je-verein.csv',['Verein','Monat','Einlösungen','Gebühren EUR','Cashback EUR'],CL.map(r=>[r.club_name,r.month,r.redemptions,de(r.fees),de(r.cashback)]))}
+};
+document.addEventListener('click', async e => {const b=e.target.closest('[data-a]');if(!b)return;try{await A[b.dataset.a](b)}catch(x){}});
+</script>
+</body>
+</html>
