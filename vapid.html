@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>VAPID-Schlüssel erzeugen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px}textarea{width:100%;padding:10px;font:14px monospace;word-break:break-all}button{padding:12px 16px;font:inherit;font-weight:600;border-radius:10px;border:0;background:#1D4E9E;color:#fff;margin:8px 0}.warn{background:#F2B632;padding:10px 12px;border-radius:10px}</style></head>
+<body>
+<h1>VAPID-Schlüssel erzeugen</h1>
+<p>Die Schlüssel werden nur in deinem Browser erzeugt und nirgends gesendet.</p>
+<button id="go">Schlüssel erzeugen</button>
+<label for="pub">Öffentlicher Schlüssel (kommt in index.html und als Secret)</label>
+<textarea id="pub" rows="3" readonly></textarea>
+<label for="prv">Privater Schlüssel (nur als Secret in Supabase)</label>
+<textarea id="prv" rows="2" readonly></textarea>
+<p class="warn"><b>Der private Schlüssel ist geheim.</b> Nie in index.html, nie in GitHub, nie weitergeben.</p>
+<script>
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+document.getElementById('go').onclick = async () => {
+  const k = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', k.privateKey);
+  const pub = new Uint8Array([4, ...fromB64u(jwk.x), ...fromB64u(jwk.y)]);
+  document.getElementById('pub').value = b64u(pub);
+  document.getElementById('prv').value = jwk.d;
+};
+</script>
+</body></html>
