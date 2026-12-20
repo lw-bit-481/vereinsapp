@@ -4,8 +4,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data.json(); } catch (_) { d = { title: 'Vereinsapp', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Vereinsapp', {
+  try { d = e.data.json(); } catch (_) { d = { title: 'Clubback', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Clubback', {
     body: d.body || '',
     icon: 'icon-192.png',
     badge: 'icon-192.png'
