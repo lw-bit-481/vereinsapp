@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Clubback – Die Vereinsapp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#133882">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#F4F6F1;--card:#fff;--ink:#14201A;--mute:#5E6B63;--line:#DDE3DA;--brand:#133882;--on:#fff;--amber:#F2B632}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1612;--card:#18221C;--ink:#EDF2EE;--mute:#9AA8A0;--line:#2A372F}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-top:env(safe-area-inset-top)}
+#app{max-width:480px;margin:0 auto;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;background:var(--brand);color:var(--on);padding:12px 16px}
+header small{display:block;opacity:.8}
+main{padding:16px 16px 96px}
+h1,h2,h3{margin:0 0 8px}h2{font-size:22px}h3{font-size:17px}
+p{margin:4px 0}
+small,.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}.grow{flex:1}
+.used{opacity:.55}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--line)}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+textarea{min-height:90px}
+input[type=checkbox]{width:auto;margin-right:8px}
+.btn{display:block;width:100%;margin-top:12px;border:0;background:var(--brand);color:var(--on);padding:12px 16px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost,.ghost{background:none;border:1px solid var(--line);color:inherit}
+header .ghost{color:var(--on);border-color:rgba(255,255,255,.5);border-radius:10px;padding:6px 10px;font:inherit;cursor:pointer}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;padding:10px 2px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer}
+nav button.on{color:var(--brand);background:var(--bg)}
+.auth{padding:32px 16px}
+.code{font:600 22px/1.3 ui-monospace,monospace;word-break:break-all;text-align:center;margin:12px 0}
+.sh{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sh>div{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));text-align:center}
+.bar{width:100%;max-width:300px;display:block;margin:12px auto;border:1px solid var(--line);border-radius:10px}
+:root{--veil:rgba(244,246,241,.82)}
+@media (prefers-color-scheme:dark){:root{--veil:rgba(15,22,18,.82)}}
+body.hasbg::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(var(--veil),var(--veil)),var(--bgimg) center/cover no-repeat}
+.logo{width:36px;height:36px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;flex:none}
+.hero{width:112px;height:112px;object-fit:contain;background:#fff;border-radius:24px;padding:8px;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+.slogo{width:48px;height:48px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line);padding:2px;flex:none}
+.vlogo{text-align:center;margin:20px 0 8px}
+.vlogo img{width:160px;height:auto}
+.brandbox{background:#fff;border-radius:20px;padding:16px 20px;margin-bottom:20px}
+.brandbox img{display:block;width:100%;height:auto}
+.pb{display:inline-block;background:var(--card);border-radius:99px;padding:4px 12px;color:var(--mute);font-size:13px}
+.foot{text-align:center;margin-top:24px;font-size:14px}
+.foot a,.foot button{background:none;border:0;color:var(--mute);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:4px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;transition:transform .2s;max-width:90%}
+#toast.show{transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app"><div class="auth"><p class="mute">Lädt …</p></div></div><div id="sheet"></div><div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+// 1. HIER EINTRAGEN (Supabase: Project Settings > API). Nur den "anon public" Key, nie den service_role Key!
+const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co';
+const SUPABASE_KEY = 'DEIN-ANON-KEY';
+// Öffentlicher VAPID-Schlüssel für Push (erzeugt mit vapid.html). Der private Schlüssel gehört NICHT hierher.
+const VAPID_PUBLIC = 'DEIN-VAPID-PUBLIC-KEY';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eur = x => Number(x || 0).toFixed(2).replace('.', ',') + ' €';
+const ERR = {invalid_code:'Einladungscode ungültig', already_redeemed:'Bereits eingelöst', code_unknown:'Code unbekannt', expired:'Abgelaufen', pool_empty:'Keine freien Codes mehr', not_assigned:'Code noch keinem Mitglied zugewiesen', coupon_not_found:'Coupon nicht gefunden', not_a_member:'Nur für Mitglieder', 'Invalid login credentials':'E-Mail oder Passwort falsch', 'duplicate key':'Code existiert schon', already_member:'Du bist diesem Verein schon beigetreten', forbidden:'Nicht erlaubt', empty:'Nachricht ist leer', last_admin:'Du bist der einzige Admin dieses Vereins. Das Konto kann so nicht gelöscht werden.'};
+const TABS = {member:[['start','Start'],['cpn','Coupons'],['chat','Chat']], admin:[['mem','Mitglieder'],['msg','Mitteilung'],['chat','Chat'],['spo','Sponsoren'],['club','Verein']], sponsor:[['scpn','Angebote'],['red','Einlösen'],['bill','Abrechnung'],['chat','Chat']]};
+TABS.trainer = TABS.member;
+let U = null, M = null, CLUB = null, TAB = null;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',3500)}
+function fail(e){const k=Object.keys(ERR).find(k=>(e.message||'').includes(k));toast(k?ERR[k]:(e.message||'Fehler'))}
+async function q(p){const {data,error}=await p;if(error){fail(error);throw error}return data}
+function brand(c){const r=parseInt(c.substr(1,2),16),g=parseInt(c.substr(3,2),16),b=parseInt(c.substr(5,2),16),s=document.documentElement.style;s.setProperty('--brand',c);s.setProperty('--on',(.299*r+.587*g+.114*b)/255>.6?'#111':'#fff')}
+function sheet(h){$('#sheet').innerHTML=h?'<div class="sh"><div>'+h+'</div></div>':''}
+
+function ean13(code){
+  const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],G=['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'],R=['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'],P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+  const d=code.split('').map(Number);let b='101',r='';
+  for(let i=1;i<7;i++)b+=(P[d[0]][i-1]=='L'?L:G)[d[i]];
+  b+='01010';for(let i=7;i<13;i++)b+=R[d[i]];b+='101';
+  for(let i=0;i<95;i++)if(b[i]=='1')r+=`<rect x="${i+11}" y="2" width="1" height="${(i<3||(i>=45&&i<50)||i>=92)?56:50}"/>`;
+  return `<svg class="bar" viewBox="0 0 117 70" fill="#14201A" role="img" aria-label="EAN-Barcode ${code}"><rect width="117" height="70" fill="#fff"/>${r}<text x="2" y="66" font-size="8" font-family="monospace">${code[0]}</text><text x="14" y="66" font-size="8" font-family="monospace" textLength="41" lengthAdjust="spacing">${code.substr(1,6)}</text><text x="61" y="66" font-size="8" font-family="monospace" textLength="41" lengthAdjust="spacing">${code.substr(7,6)}</text></svg>`;
+}
+
+// ---------- QR, Scan, Push, Konto ----------
+function qrSvg(t){
+  const g=qrcode(0,'M');g.addData(t);g.make();const n=g.getModuleCount();let r='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(g.isDark(y,x))r+=`<rect x="${x+2}" y="${y+2}" width="1" height="1"/>`;
+  return `<svg class="bar" viewBox="0 0 ${n+4} ${n+4}" fill="#14201A" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><rect width="${n+4}" height="${n+4}" fill="#fff"/>${r}</svg>`;
+}
+let SCAN = null, SCANNED = false;
+async function stopScan(){try{if(SCAN){await SCAN.stop();SCAN.clear()}}catch(e){}SCAN=null;sheet('')}
+async function startScan(){
+  SCANNED=false;
+  sheet('<h3>Code scannen</h3><div id="rd" style="width:100%"></div><p class="mute">Halte die Kamera auf den QR-Code oder Barcode.</p><button class="btn ghost" data-a="stopscan">Abbrechen</button>');
+  try{
+    SCAN=new Html5Qrcode('rd');
+    await SCAN.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:160},formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.EAN_13]},async txt=>{
+      if(SCANNED)return;SCANNED=true;await stopScan();
+      try{const r=await q(sb.rpc('redeem_code',{p_code:txt.trim()}));toast('Eingelöst: '+r.offer)}catch(e){}
+    },()=>{});
+  }catch(e){toast('Kamera nicht verfügbar oder nicht erlaubt');await stopScan()}
+}
+const b64u = s => {const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function enablePush(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window))return toast('Hier nicht möglich. Auf dem iPhone die App zuerst zum Home-Bildschirm hinzufügen.');
+  if(VAPID_PUBLIC.includes('DEIN'))return toast('Der VAPID-Schlüssel fehlt in index.html');
+  if(await Notification.requestPermission()!=='granted')return toast('Benachrichtigungen wurden nicht erlaubt');
+  const reg=await navigator.serviceWorker.ready;
+  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+  const j=sub.toJSON();
+  await q(sb.rpc('save_push',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}));
+  toast('Benachrichtigungen aktiviert');
+}
+function notify(kind,id){sb.functions.invoke('send-push',{body:{kind,id}}).catch(()=>{})}
+const LOGO = '<p class="vlogo"><picture><source srcset="clubback-badge-hell.png" media="(prefers-color-scheme: dark)"><img src="clubback-badge-dunkel.png" alt="powered by Clubback"></picture></p>';
+const FOOT = '<p class="foot"><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a> · <button data-a="acct">Konto</button></p>' + LOGO;
+
+// ---------- Bilder ----------
+const pub = p => SUPABASE_URL + '/storage/v1/object/public/logos/' + p;
+let SPLOGO = null;
+async function resize(file, max, type, quality){
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, type, quality));
+}
+async function uploadImg(scope, id, file, kind){
+  const logo = kind == 'logo';
+  const blob = await resize(file, logo ? 400 : 1200, logo ? 'image/png' : 'image/jpeg', .82);
+  const path = `${scope}/${id}/${kind}-${Date.now()}.${logo ? 'png' : 'jpg'}`;
+  const {error} = await sb.storage.from('logos').upload(path, blob, {contentType: blob.type, cacheControl: '31536000'});
+  if (error) { fail(error); throw error; }
+  return path;
+}
+function rmOld(p){ if (p) sb.storage.from('logos').remove([p]).catch(()=>{}); }
+function brandCard(){
+  const up = (id, t) => `<label class="btn ghost" style="margin:0;width:auto;cursor:pointer">${t}<input id="${id}" type="file" accept="image/*" hidden></label>`;
+  return `<div class="card"><h3>Logo und Hintergrund</h3>
+    <div class="row">${CLUB.logo_path?`<img class="slogo" src="${pub(CLUB.logo_path)}" alt="">`:'<div class="slogo"></div>'}<div class="grow"><b>Vereinslogo</b><br><small>Immer sichtbar, auch für Mitglieder</small></div>${up('upclub','Hochladen')}</div>
+    <div class="row" style="margin-top:12px">${CLUB.background_path?`<img class="slogo" src="${pub(CLUB.background_path)}" alt="" style="object-fit:cover">`:'<div class="slogo"></div>'}<div class="grow"><b>Hintergrund (Mitglieder)</b><br><small>Liegt hinter den Inhalten</small></div>${up('upbg','Wählen')}</div>
+    ${CLUB.background_path?'<button class="btn ghost" data-a="rmbg">Hintergrund entfernen</button>':''}
+    <p class="mute" style="margin-top:8px">Bitte nur Logos und neutrale Bilder verwenden, keine Fotos von Personen.</p></div>`;
+}
+
+// ---------- Start und Anmeldung ----------
+sb.auth.onAuthStateChange((ev, s) => {
+  if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+  const nu = s?.user || null;
+  if (nu && U && nu.id === U.id && ev === 'SIGNED_IN') return;
+  U = nu; setTimeout(load, 0); // nicht direkt aufrufen: sonst kann die Anmeldung blockieren
+});
+
+async function load(){
+  if (SUPABASE_URL.includes('DEIN-PROJEKT')) return $('#app').innerHTML = '<div class="auth"><h2>Bitte zuerst Supabase-URL und Key eintragen</h2><p class="mute">Siehe oben in der Datei index.html.</p></div>';
+  if (!U) return $('#app').innerHTML = `<div class="auth"><div class="brandbox"><img src="clubback-logo.png" alt="Clubback, die Vereinsapp"></div><label for="em">E-Mail</label><input id="em" type="email" autocomplete="email"><label for="pw">Passwort (mind. 6 Zeichen)</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" data-a="in">Anmelden</button><button class="btn ghost" data-a="up">Registrieren</button><p class="foot"><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>${LOGO}</div>`;
+  $('#app').innerHTML = '<div class="auth"><p class="mute">Lädt …</p></div>';
+  try {
+    const ms = await q(sb.from('memberships').select('id,role,team_id,sponsor_id,club_id,clubs(name,color,invite_code,logo_path,background_path)').eq('user_id', U.id));
+    if (!ms.length) return $('#app').innerHTML = `<div class="auth"><h2>Willkommen</h2>
+      <div class="card"><h3>Mit Einladungscode beitreten</h3><label for="jc">Einladungscode</label><input id="jc"><label for="jn">Dein Name</label><input id="jn"><label for="jm">Mitgliedsnummer (optional)</label><input id="jm">
+      <label><input type="checkbox" id="jk">Ich bin unter 18 Jahre alt</label>
+      <label><input type="checkbox" id="jx">Ich habe die <a href="datenschutz.html" target="_blank">Datenschutzerklärung</a> gelesen und willige in die Verarbeitung meiner Daten ein (bei Minderjährigen: mit Einwilligung der Eltern).</label>
+      <button class="btn" data-a="join">Beitreten</button></div>
+      <div class="card"><h3>Als Sponsor beitreten</h3><label for="sc">Sponsor-Einladungscode</label><input id="sc"><button class="btn" data-a="joinsp">Beitreten</button></div>
+      <div class="card"><h3>Neuen Verein anlegen</h3><label for="vn">Name des Vereins</label><input id="vn"><label for="vt">Teams (mit Komma getrennt)</label><input id="vt" placeholder="U15, Herren, Damen"><button class="btn" data-a="create">Verein anlegen</button></div>
+      <button class="btn ghost" data-a="out">Abmelden</button><p class="foot"><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>${LOGO}</div>`;
+    M = ms[0]; CLUB = M.clubs; TAB = TABS[M.role][0][0]; brand(CLUB.color); render();
+  } catch (e) {
+    $('#app').innerHTML = '<div class="auth"><h2>Laden fehlgeschlagen</h2><p class="mute">' + esc(e.message || 'Unbekannter Fehler') + '</p><button class="btn" data-a="reload">Neu laden</button><button class="btn ghost" data-a="out">Abmelden</button></div>';
+  }
+}
+
+async function render(){
+  const bg = (M.role=='member'||M.role=='trainer') && CLUB.background_path;
+  document.body.classList.toggle('hasbg', !!bg);
+  if (bg) document.body.style.setProperty('--bgimg', `url("${pub(CLUB.background_path)}")`);
+  $('#app').innerHTML = `<header><div class="row">${CLUB.logo_path?`<img class="logo" src="${pub(CLUB.logo_path)}" alt="">`:''}<div><b>${esc(CLUB.name)}</b><small>${esc(M.role)}</small></div></div><button class="ghost" data-a="out">Abmelden</button></header><main id="main"></main><nav>${TABS[M.role].map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]==TAB?'on':''}">${t[1]}</button>`).join('')}</nav>`;
+  try { $('#main').innerHTML = (await V[TAB]()) + FOOT; const t=$('#thr'); if(t) t.scrollTop=t.scrollHeight; } catch (e) { $('#main').innerHTML = '<p class="mute">Daten konnten nicht geladen werden.</p>'; }
+}
+
+// ---------- Ansichten ----------
+const teamOpts = (tm, sel, none) => `<option value="">${none}</option>` + tm.map(t=>`<option value="${t.id}"${t.id==sel?' selected':''}>${esc(t.name)}</option>`).join('');
+let CN = '';
+async function threadHtml(tid, inline){
+  const m = await q(sb.from('chat_messages').select('from_admin,body,created_at').eq('thread_id', tid).order('created_at',{ascending:true}).limit(200));
+  const mine = x => M.role=='admin' ? x.from_admin : !x.from_admin;
+  const bub = m.map(x=>`<div style="display:flex;justify-content:${mine(x)?'flex-end':'flex-start'}"><div class="card" style="max-width:85%;text-align:left;margin-bottom:8px;${mine(x)?'background:var(--brand);color:var(--on);border:0':''}"><p>${esc(x.body)}</p><small style="${mine(x)?'color:inherit;opacity:.8':''}">${new Date(x.created_at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div></div>`).join('') || '<p class="mute">Noch keine Nachrichten.</p>';
+  return `<div id="thr" style="${inline?'':'max-height:45vh;'}overflow:auto;text-align:left">${bub}</div><textarea id="cm" placeholder="Nachricht" aria-label="Nachricht" style="margin-top:8px"></textarea><button class="btn" data-a="sendchat" data-id="${tid}">Senden</button>`;
+}
+async function adminChat(){
+  const [ps, ms] = await Promise.all([q(sb.from('memberships').select('id,role,sponsors(name),member_identities(full_name)').eq('club_id', M.club_id).neq('role','admin')), q(sb.from('chat_messages').select('thread_id,body,from_admin,created_at').eq('club_id', M.club_id).order('created_at',{ascending:false}).limit(300))]);
+  const last = id => ms.find(x=>x.thread_id==id);
+  const name = p => p.role=='sponsor' ? (p.sponsors?.name||'Sponsor') : ([].concat(p.member_identities||[])[0]?.full_name||'Ohne Namen');
+  ps.sort((a,b)=>(last(b.id)?.created_at||'').localeCompare(last(a.id)?.created_at||''));
+  return '<h2>Chat</h2>' + (ps.map(p=>{const l=last(p.id);return `<div class="card" data-a="openchat" data-id="${p.id}" data-n="${esc(name(p))}" style="cursor:pointer"><div class="row"><b class="grow">${esc(name(p))}</b><span class="tag">${p.role}</span></div><small>${l?esc((l.from_admin?'Du: ':'')+l.body.slice(0,60)):'Noch keine Nachrichten'}</small></div>`}).join('') || '<p class="mute">Noch keine Teilnehmer.</p>');
+}
+const V = {
+  async start(){
+    const [r, me, tm] = await Promise.all([q(sb.from('messages').select('*').eq('club_id', M.club_id).order('created_at',{ascending:false}).limit(30)), q(sb.from('memberships').select('teams(name)').eq('id', M.id).single()), q(sb.from('teams').select('id,name').eq('club_id', M.club_id))]);
+    const team = me.teams?.name;
+    const tn = id => id ? (tm.find(t=>t.id==id)?.name||'Team') : 'Alle';
+    return `<div style="text-align:center;margin:8px 0 16px">${CLUB.logo_path?`<img class="hero" src="${pub(CLUB.logo_path)}" alt="">`:''}<h2 style="margin:8px 0 0">${esc(CLUB.name)}</h2></div><div class="card row"><div class="grow"><small>Dein Team</small><h3>${team?esc(team):'Noch keinem Team zugeordnet'}</h3></div><span class="tag">${esc(CLUB.name)}</span></div><h2>Mitteilungen</h2>` + (r.map(x=>`<div class="card"><div class="row"><h3 class="grow">${esc(x.title)}</h3><span class="tag">${esc(tn(x.team_id))}</span></div><p>${esc(x.body)}</p><small>${new Date(x.created_at).toLocaleDateString('de-DE')}</small></div>`).join('') || '<p class="mute">Noch keine Mitteilungen.</p>');
+  },
+  async cpn(){
+    const [c, r] = await Promise.all([q(sb.from('coupons').select('id,offer,trigger_type,sponsors(name,logo_path)').eq('club_id', M.club_id)), q(sb.from('redemptions').select('coupon_id'))]);
+    const used = new Set(r.map(x=>x.coupon_id));
+    return '<h2>Coupons</h2>' + (c.map(x=>{const u=used.has(x.id);return `<div class="card row${u?' used':''}" ${u?'':`data-a="claim" data-id="${x.id}" data-logo="${esc(x.sponsors?.logo_path||'')}" style="cursor:pointer"`}>${x.sponsors?.logo_path?`<img class="slogo" src="${pub(x.sponsors.logo_path)}" alt="">`:''}<div class="grow"><h3>${esc(x.sponsors?.name)}</h3><p>${esc(x.offer)}</p></div><span class="tag">${u?'Eingelöst':'Gültig'}</span></div>`}).join('') || '<p class="mute">Noch keine Coupons.</p>');
+  },
+  async mem(){
+    const [ms, tm] = await Promise.all([q(sb.from('memberships').select('id,role,team_id,member_identities(full_name,member_number)').eq('club_id', M.club_id).neq('role','sponsor')), q(sb.from('teams').select('id,name').eq('club_id', M.club_id))]);
+    return `<h2>Mitglieder (${ms.length})</h2>` + ms.map(x=>{const i=[].concat(x.member_identities||[])[0]||{};return `<div class="card"><b>${esc(i.full_name||'Ohne Namen')}</b> <span class="tag">${x.role}</span> <small>${esc(i.member_number||'')}</small><select data-a="team" data-id="${x.id}" aria-label="Team">${teamOpts(tm,x.team_id,'Kein Team')}</select></div>`}).join('');
+  },
+  async msg(){
+    const tm = await q(sb.from('teams').select('id,name').eq('club_id', M.club_id));
+    return `<h2>Neue Nachricht</h2><label for="mto">An</label><select id="mto">${teamOpts(tm,'','Alle')}</select><label for="mti">Titel</label><input id="mti"><label for="mtx">Text</label><textarea id="mtx"></textarea><button class="btn" data-a="send">Senden</button><p class="mute">Die Nachricht erscheint in der App. Push-Benachrichtigungen folgen in einem späteren Schritt.</p>`;
+  },
+  async spo(){
+    const [sp, iv, ac] = await Promise.all([q(sb.from('sponsors').select('id,name').eq('club_id', M.club_id)), q(sb.from('sponsor_invites').select('sponsor_id,code').eq('club_id', M.club_id)), q(sb.from('memberships').select('sponsor_id').eq('club_id', M.club_id).eq('role','sponsor'))]);
+    return `<h2>Sponsoren</h2>${sp.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="tag">${ac.some(a=>a.sponsor_id==s.id)?'Zugang aktiv':'Noch kein Zugang'}</span></div><small>Einladungscode für den Sponsor</small><p class="code">${esc(iv.find(i=>i.sponsor_id==s.id)?.code||'')}</p></div>`).join('')}<div class="card"><h3>Neuer Sponsor</h3><input id="spn" placeholder="Firmenname" aria-label="Firmenname"><button class="btn" data-a="addsp">Anlegen</button></div>${await V.cps()}`;
+  },
+  async chat(){
+    if (M.role=='admin') return adminChat();
+    return '<h2>Chat mit dem Vorstand</h2>' + await threadHtml(M.id, true) + '<button class="btn ghost" data-a="refresh">Aktualisieren</button>';
+  },
+  async club(){
+    const cb = await q(sb.from('club_cashback').select('*').eq('club_id', M.club_id).order('month',{ascending:false}));
+    return `<h2>Verein</h2>${brandCard()}<div class="card"><label for="cn">Name</label><input id="cn" value="${esc(CLUB.name)}"><label for="cc">Farbe</label><input id="cc" type="color" value="${CLUB.color}" style="height:46px;padding:4px"><button class="btn" data-a="saveclub">Speichern</button></div>
+      <div class="card"><h3>Einladungscode</h3><p class="code">${esc(CLUB.invite_code)}</p></div><h3>Cashback</h3>
+      ${cb.map(x=>`<div class="card row"><div class="grow">${new Date(x.month).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}<br><small>${x.redemptions} Einlösungen</small></div><b>${eur(x.cashback)}</b></div>`).join('')||'<p class="mute">Noch keine Einlösungen.</p>'}`;
+  },
+  async cps(){
+    const s = await q(sb.from('coupon_stats').select('*').eq('club_id', M.club_id).order('redemptions',{ascending:false}));
+    const tot = s.reduce((a,x)=>a+Number(x.redemptions),0);
+    return `<h2>Coupons</h2><p class="mute">${tot} Einlösungen insgesamt</p>` + (s.map(x=>`<div class="card row${x.active?'':' used'}"><div class="grow"><h3>${esc(x.sponsor_name)}</h3><p>${esc(x.offer)}</p>${x.active?'':'<small>beendet</small>'}</div><div style="text-align:right"><b style="font-size:22px">${x.redemptions}</b><br><small>eingelöst</small></div></div>`).join('') || '<p class="mute">Noch keine Coupons.</p>');
+  },
+  async scpn(){
+    const [c, k, st, sp, fe] = await Promise.all([q(sb.from('coupons').select('*').eq('sponsor_id', M.sponsor_id)), q(sb.from('coupon_codes').select('coupon_id,status')), q(sb.from('coupon_stats').select('coupon_id,redemptions').eq('sponsor_id', M.sponsor_id)), q(sb.from('sponsors').select('logo_path').eq('id', M.sponsor_id).single()), sb.rpc('sponsor_coupon_fees')]);
+    SPLOGO = sp.logo_path;
+    const feeOf = id => (fe.data || []).find(z => z.coupon_id == id)?.fee;
+    const free = id => k.filter(z=>z.coupon_id==id && z.status=='free').length;
+    const n = id => Number(st.find(z=>z.coupon_id==id)?.redemptions || 0);
+    return `<h2>Meine Angebote</h2><div class="card row">${sp.logo_path?`<img class="slogo" src="${pub(sp.logo_path)}" alt="">`:'<div class="slogo"></div>'}<div class="grow"><b>Dein Logo</b><br><small>Erscheint bei deinen Coupons</small></div><label class="btn ghost" style="margin:0;width:auto;cursor:pointer">Hochladen<input id="upsp" type="file" accept="image/*" hidden></label></div>${c.map(x=>`<div class="card${x.active?'':' used'}"><h3>${esc(x.offer)}${x.active?'':' (beendet)'}</h3><small>${n(x.id)} eingelöst · ${x.trigger_type=='ean'?(x.ean?'Fester EAN '+x.ean:'EAN-Pool, '+free(x.id)+' Codes frei'):'QR-Code'}${feeOf(x.id)!=null?' · '+eur(feeOf(x.id))+' je Einlösung':''}</small>${x.trigger_type=='ean'&&!x.ean?`<textarea id="pool${x.id}" placeholder="Ein EAN (13 Ziffern) pro Zeile" aria-label="Code-Pool"></textarea><button class="btn ghost" data-a="pool" data-id="${x.id}">Codes hochladen</button>`:''}${x.active||!n(x.id)?`<button class="btn ghost" data-a="delc" data-id="${x.id}" data-n="${n(x.id)}">${n(x.id)?'Beenden':'Löschen'}</button>`:''}</div>`).join('')}
+      <div class="card"><h3>Neues Angebot</h3><input id="co" placeholder="z. B. 10 % auf deinen nächsten Einkauf" aria-label="Angebot"><select id="ct" aria-label="Auslöser"><option value="qr">QR-Code</option><option value="ean">EAN-Barcode, einmalige Codes (Pool)</option><option value="ean1">EAN-Barcode, ein fester EAN</option></select><input id="ce" inputmode="numeric" maxlength="13" placeholder="EAN (nur bei festem EAN)" aria-label="EAN"><button class="btn" data-a="addc">Einstellen</button></div>`;
+  },
+  async red(){ return '<h2>Code einlösen</h2><button class="btn" data-a="scan">Kamera-Scan starten</button><p class="mute">Oder gib den Code des Mitglieds von Hand ein.</p><input id="rc" autocomplete="off" placeholder="Code" aria-label="Code"><button class="btn" data-a="redeem">Einlösen</button>'; },
+  async bill(){
+    const b = await q(sb.from('sponsor_billing').select('*').eq('sponsor_id', M.sponsor_id).order('month',{ascending:false}));
+    return '<h2>Abrechnung</h2>' + (b.map(x=>`<div class="card row"><div class="grow">${new Date(x.month).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}<br><small>${x.redemptions} Einlösungen</small></div><b>${eur(x.amount)}</b></div>`).join('') || '<p class="mute">Noch keine Einlösungen.</p>');
+  }
+};
+
+// ---------- Aktionen ----------
+const val = id => $('#'+id).value.trim();
+const A = {
+  async in(){const {error}=await sb.auth.signInWithPassword({email:val('em'),password:$('#pw').value});if(error)fail(error)},
+  async up(){const {data,error}=await sb.auth.signUp({email:val('em'),password:$('#pw').value});if(error)return fail(error);if(!data.session)toast('Bitte bestätige deine E-Mail und melde dich danach an')},
+  async out(){await sb.auth.signOut()},
+  tab(b){TAB=b.dataset.t;render()},
+  async create(){const t=val('vt').split(',').map(s=>s.trim()).filter(Boolean);if(!val('vn'))return toast('Name fehlt');await q(sb.rpc('create_club',{p_name:val('vn'),p_teams:t}));load()},
+  async join(){if(!val('jc')||!val('jn'))return toast('Code und Name fehlen');if(!$('#jx').checked)return toast('Bitte Einwilligung bestätigen');await q(sb.rpc('join_club',{p_code:val('jc'),p_full_name:val('jn'),p_member_number:val('jm')||null,p_is_minor:$('#jk').checked}));load()},
+  async joinsp(){if(!val('sc'))return toast('Code fehlt');await q(sb.rpc('join_as_sponsor',{p_code:val('sc')}));load()},
+  async openchat(b){CN=b.dataset.n;sheet(`<h3>${esc(CN)}</h3>`+await threadHtml(b.dataset.id,false)+'<button class="btn ghost" data-a="close">Schließen</button>');const t=$('#thr');if(t)t.scrollTop=t.scrollHeight},
+  async sendchat(b){const t=$('#cm').value.trim();if(!t)return;const cid=await q(sb.rpc('send_chat',{p_thread:b.dataset.id,p_body:t}));notify('chat',cid);if(M.role=='admin')await A.openchat({dataset:{id:b.dataset.id,n:CN}});else render()},
+  refresh(){render()},
+  reload(){location.reload()},
+  scan(){startScan()},
+  stopscan(){stopScan()},
+  async push(){await enablePush()},
+  acct(){sheet(`<h3>Konto und Daten</h3><button class="btn" data-a="push">Benachrichtigungen aktivieren</button><button class="btn ghost" data-a="export">Meine Daten exportieren</button><button class="btn ghost" data-a="delacct" style="color:#B3261E">Konto und Daten löschen</button><button class="btn ghost" data-a="close">Schließen</button>`)},
+  async export(){
+    const d=await q(sb.rpc('export_my_data'));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='meine-daten.json';a.click();
+  },
+  async delacct(){
+    if(prompt('Dein Konto und deine Daten werden endgültig gelöscht. Zum Bestätigen LÖSCHEN eintippen:')!=='LÖSCHEN')return;
+    await q(sb.rpc('delete_my_account'));sheet('');await sb.auth.signOut();toast('Konto gelöscht');
+  },
+  async imgup(kind, f){
+    toast('Wird hochgeladen …');
+    if (kind == 'upclub') { const p = await uploadImg('club', M.club_id, f, 'logo'); await q(sb.from('clubs').update({logo_path: p}).eq('id', M.club_id)); rmOld(CLUB.logo_path); }
+    if (kind == 'upbg') { const p = await uploadImg('club', M.club_id, f, 'bg'); await q(sb.from('clubs').update({background_path: p}).eq('id', M.club_id)); rmOld(CLUB.background_path); }
+    if (kind == 'upsp') { const p = await uploadImg('sponsor', M.sponsor_id, f, 'logo'); await q(sb.rpc('set_sponsor_logo', {p_path: p})); rmOld(SPLOGO); }
+    const t = TAB; await load(); TAB = t; render(); toast('Gespeichert');
+  },
+  async rmbg(){await q(sb.from('clubs').update({background_path:null}).eq('id',M.club_id));rmOld(CLUB.background_path);const t=TAB;await load();TAB=t;render()},
+  async claim(b){
+    const r = await q(sb.rpc('claim_coupon',{p_coupon:b.dataset.id}));
+    sheet(`${b.dataset.logo?`<img class="slogo" style="width:64px;height:64px;margin:0 auto" src="${pub(b.dataset.logo)}" alt="">`:''}<h3>Dein Code</h3>${r.type=='ean'?ean13(r.code):qrSvg(r.code)}<p class="mute">${r.type=='ean'?'Zeige den Barcode an der Kasse.':'Zeige den QR-Code an der Kasse. Er ist 10 Minuten gültig.'}</p>${r.fixed?`<button class="btn" data-a="fixed" data-id="${b.dataset.id}">Rabatt erhalten (bestätigen)</button>`:''}<button class="btn ghost" data-a="close">Schließen und aktualisieren</button>`);
+  },
+  async fixed(b){await q(sb.rpc('redeem_fixed',{p_coupon:b.dataset.id}));toast('Eingelöst');A.close()},
+  close(){sheet('');render()},
+  async team(el){await q(sb.from('memberships').update({team_id:el.value||null}).eq('id',el.dataset.id));toast('Team gespeichert')},
+  async send(){if(!val('mti')||!val('mtx'))return toast('Titel und Text ausfüllen');const d=await q(sb.from('messages').insert({club_id:M.club_id,team_id:val('mto')||null,title:val('mti'),body:val('mtx')}).select('id').single());notify('message',d.id);toast('Mitteilung gesendet');$('#mti').value='';$('#mtx').value=''},
+  async addsp(){if(!val('spn'))return toast('Firmenname fehlt');await q(sb.from('sponsors').insert({club_id:M.club_id,name:val('spn')}));render()},
+  async assign(){await q(sb.rpc('admin_assign_sponsor',{p_membership:val('asm'),p_sponsor:val('ass')}));toast('Zugeordnet');render()},
+  async saveclub(){await q(sb.from('clubs').update({name:val('cn'),color:val('cc')}).eq('id',M.club_id));toast('Gespeichert');load()},
+  async addc(){
+    const t=val('ct'),ean=val('ce');
+    if(!val('co'))return toast('Angebot fehlt');
+    if(t=='ean1'&&!/^\d{13}$/.test(ean))return toast('EAN braucht 13 Ziffern');
+    await q(sb.from('coupons').insert({club_id:M.club_id,sponsor_id:M.sponsor_id,offer:val('co'),trigger_type:t=='qr'?'qr':'ean',ean:t=='ean1'?ean:null}));render();
+  },
+  async pool(b){
+    const rows=val('pool'+b.dataset.id).split(/\s+/).filter(s=>/^\d{13}$/.test(s)).map(code=>({coupon_id:b.dataset.id,code}));
+    if(!rows.length)return toast('Keine gültigen 13-stelligen EANs gefunden');
+    await q(sb.from('coupon_codes').insert(rows));toast(rows.length+' Codes hochgeladen');render();
+  },
+  async delc(b){
+    const id=b.dataset.id, n=Number(b.dataset.n);
+    if(n){
+      if(!confirm('Dieses Angebot hat schon Einlösungen und kann nicht gelöscht werden. Es wird beendet und Mitglieder sehen es nicht mehr.'))return;
+      await q(sb.from('coupons').update({active:false}).eq('id',id));toast('Angebot beendet');
+    } else {
+      if(!confirm('Angebot endgültig löschen?'))return;
+      await q(sb.from('coupons').delete().eq('id',id));toast('Angebot gelöscht');
+    }
+    render();
+  },
+  async redeem(){if(!val('rc'))return;const r=await q(sb.rpc('redeem_code',{p_code:val('rc')}));toast('Eingelöst: '+r.offer);$('#rc').value=''}
+};
+document.addEventListener('click', async e => {const b=e.target.closest('[data-a]');if(!b||b.tagName=='SELECT')return;try{await A[b.dataset.a](b)}catch(x){}});
+document.addEventListener('change', async e => {
+  if (['upclub','upbg','upsp'].includes(e.target.id)) { const f = e.target.files[0]; if (f) { try { await A.imgup(e.target.id, f) } catch (x) {} } return; }if(e.target.dataset.a=='team'){try{await A.team(e.target)}catch(x){}}});
+setTimeout(()=>{const a=$('#app');if(!a.innerHTML.trim()||a.textContent.trim()=='Lädt …')a.innerHTML='<div class="auth"><h2>Die App antwortet nicht</h2><button class="btn" data-a="reload">Neu laden</button></div>'},10000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
