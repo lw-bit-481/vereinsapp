@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vereinsseite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#F5F7FB;--card:#fff;--ink:#0F172A;--mute:#475569;--line:#DDE3EE;--brand:#133882;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0F172A;--card:#18223A;--ink:#EDF2FA;--mute:#9AA8C0;--line:#2A3752}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+body.embed{background:transparent}
+#app{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+.embed #app{padding:8px 4px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+header img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:16px;padding:4px}
+h1,h2,h3{margin:0}h1{font-size:28px}h2{font-size:20px;margin:24px 0 10px}h3{font-size:17px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.mute,small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.tile img{width:84px;height:56px;object-fit:contain;background:#fff;border-radius:8px;display:block;margin:0 auto 8px}
+.tile b{font-size:14px}
+.som{border-left:6px solid var(--brand)}
+.row{display:flex;align-items:center;gap:14px}
+.big{font-size:34px;font-weight:700;color:var(--brand)}
+.bar{height:10px;background:var(--line);border-radius:5px;margin:6px 0}
+.bar div{height:10px;background:var(--brand);border-radius:5px}
+.foot{text-align:center;margin-top:24px}
+.foot img{width:160px;height:auto}
+.foot a{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<div id="app"><p class="mute">Lädt …</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const CFG = window.CLUBBACK || {};
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eur = x => Number(x || 0).toLocaleString('de-DE', {style: 'currency', currency: 'EUR', maximumFractionDigits: 0});
+const params = new URLSearchParams(location.search);
+const slug = params.get('c'), embed = params.get('embed') == '1';
+if (embed) document.body.classList.add('embed');
+const pub = p => CFG.SUPABASE_URL + '/storage/v1/object/public/logos/' + p;
+const POWERED = '<div class="foot"><a href="./" target="_top"><picture><source srcset="clubback-badge-hell.png" media="(prefers-color-scheme: dark)"><img src="clubback-badge-dunkel.png" alt="powered by Clubback"></picture></a></div>';
+
+function sendHeight(){ try { parent.postMessage({clubbackHeight: document.documentElement.scrollHeight}, '*'); } catch (e) {} }
+
+async function main(){
+  if (!CFG.SUPABASE_URL || CFG.SUPABASE_URL.includes('DEIN-PROJEKT') || !slug) {
+    $('#app').innerHTML = '<p class="mute">Diese Seite ist nicht verfügbar.</p>'; return;
+  }
+  const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+  const {data, error} = await sb.rpc('public_club_page', {p_slug: slug});
+  if (error || !data) { $('#app').innerHTML = '<p class="mute">Diese Seite ist nicht verfügbar.</p>'; return; }
+  const root = document.documentElement.style;
+  if (/^#[0-9A-Fa-f]{6}$/.test(data.color || '')) root.setProperty('--brand', data.color);
+  document.title = data.name;
+  const total = Number(data.total || 0), goals = data.goals || [];
+  let h = '';
+  if (!embed) h += `<header>${data.logo ? `<img src="${pub(data.logo)}" alt="">` : ''}<div><h1>${esc(data.name)}</h1><small>Unsere Partner und Ziele</small></div></header>`;
+  if (data.som) h += `<div class="card som"><small><b>Sponsor des Monats</b></small><div class="row" style="margin-top:8px">${data.som.logo ? `<img src="${pub(data.som.logo)}" alt="" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px;padding:4px">` : ''}<div><h3>${esc(data.som.headline)}</h3>${data.som.body ? `<p style="margin:4px 0">${esc(data.som.body)}</p>` : ''}<small>${esc(data.som.sponsor)}</small></div></div></div>`;
+  if (data.sponsors) h += `<h2>Unsere Sponsoren</h2>` + (data.sponsors.length ? `<div class="grid">${data.sponsors.map(s => `<div class="tile">${s.logo ? `<img src="${pub(s.logo)}" alt="">` : ''}<b>${esc(s.name)}</b></div>`).join('')}</div><p class="mute">Mitglieder finden die Angebote der Sponsoren in der Clubback-App.</p>` : '<p class="mute">Bald mehr.</p>');
+  if (data.total !== undefined) h += `<h2>Gemeinsam gesammelt</h2><div class="card"><div class="big">${eur(total)}</div><small>Cashback aus Einlösungen für unseren Verein</small></div>`;
+  if (data.goals) h += `<h2>Unsere Ziele</h2>` + (goals.length ? goals.map(g => { const p = Math.min(100, Math.round(total / g.target * 100)); return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(g.title)}</b><span>${eur(g.target)}</span></div>${data.total !== undefined ? `<div class="bar"><div style="width:${p}%"></div></div><small>${p >= 100 ? '✓ Erreicht' : p + ' % erreicht'}</small>` : ''}</div>`; }).join('') : '<p class="mute">Noch keine Ziele eingetragen.</p>');
+  h += POWERED;
+  $('#app').innerHTML = h;
+  sendHeight(); addEventListener('resize', sendHeight);
+  document.querySelectorAll('img').forEach(i => i.addEventListener('load', sendHeight));
+}
+main();
+</script>
+</body>
+</html>
